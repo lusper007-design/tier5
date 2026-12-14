@@ -1,3 +1,4 @@
+import { ProposalLoadError } from "@/components/proposal-load-error";
 // FARM STEW Tier 5 — Reporting Centre with bilingual side-by-side translation preview
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -160,7 +161,7 @@ function buildReportContent(
         "The annual cycle demonstrated measurable improvement in household nutrition, sanitation, and enterprise outcomes. Sustainability assessments confirm continued compliance two years post-certification for graduated communities.",
     },
     budget: {
-      title: dict["reports.budget"] ?? "Three-Year Proposal Budget vs Actuals",
+      title: dict["reports.budget"] ?? "Annual Proposal Budget vs Actuals",
       type: dict["reports.typeFinancial"] ?? "Financial",
       period: String(now.getFullYear()),
       preparedBy: "Finance Officer",
@@ -236,7 +237,11 @@ function ReportsPage() {
   const fetchData = useServerFn(getAppData);
   const { t, dict, locale } = useTranslation();
 
-  const { data: appData, isLoading } = useQuery({
+  const {
+    data: appData,
+    isLoading,
+    isError: appError,
+  } = useQuery({
     queryKey: ["appData"],
     queryFn: () => fetchData(),
   });
@@ -270,6 +275,7 @@ function ReportsPage() {
     w.document.close();
   }
 
+  if (appError) return <ProposalLoadError />;
   if (isLoading || !appData) {
     return (
       <div className="flex h-96 items-center justify-center">

@@ -148,6 +148,8 @@ export interface Appendix {
 }
 
 export interface Proposal {
+  programmeYear?: number;
+  acknowledgements?: Record<number, boolean>;
   id: string;
   reference: string;
   tier: string; // e.g. "TIER 5 - Boots on the Ground"

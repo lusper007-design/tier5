@@ -7,7 +7,7 @@ import { postTrackingEvent, buildTrackingPayload } from "@/lib/tracking";
 import type { Proposal } from "@/lib/types";
 import {
   buildProposalFromState,
-  sanitizeBudget,
+  validPoint,
   isWithinOneYear,
   CHAR_LIMITS,
   charCount,
@@ -37,11 +37,13 @@ import {
 import { useTranslation } from "@/lib/i18n-provider";
 import { StepOrganisation, StepProjectInfo } from "./proposal-steps-1-2";
 import { StepFunding, StepLocations } from "./proposal-steps-3-4";
-import { StepTargets, StepReviewExport } from "./proposal-steps-5-6";
+import { StepTargets } from "./proposal-steps-5-6";
 import { StepCommunityAssessment } from "./proposal-steps-7";
 import { StepFinalReview } from "./proposal-steps-8";
 
-const DRAFT_STORAGE_KEY = "farmstew_proposal_draft_v3";
+import { AcknowledgementCheck } from "./proposal-steps-7";
+import { supabase } from "@/integrations/supabase/client";
+import { useQueryClient } from "@tanstack/react-query";
 const ALLOWED_FILE_TYPES = [
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -51,11 +53,40 @@ const ALLOWED_FILE_TYPES = [
 ];
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 
-export function LandingProposalForm({
-  onBackToLanding,
-}: {
-  onBackToLanding?: () => void;
-} = {}) {
+export function LandingProposalForm() {
+  const { user } = useAuth();
+  const { t } = useTranslation();
+  const [verified, setVerified] = useState("");
+  useEffect(() => {
+    let active = true;
+    setVerified("");
+    if (user?.emailVerified)
+      void supabase.auth.getUser().then(({ data }) => {
+        if (
+          active &&
+          data.user?.email_confirmed_at &&
+          data.user.email?.toLowerCase() === user.email.toLowerCase()
+        )
+          setVerified(data.user.id);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.email, user?.emailVerified]);
+  if (!verified || !user?.emailVerified)
+    return (
+      <div className="p-6">
+        <p>{t("wizard.authRequiredDesc")}</p>
+        <a className="underline" href="/login">
+          {t("wizard.loginOrCreate")}
+        </a>
+      </div>
+    );
+  return <Application key={verified} account={verified} />;
+}
+function Application({ account }: { account: string }) {
+  const DRAFT_STORAGE_KEY = "tier5.draft.v4." + account;
+  const queries = useQueryClient();
   const { t } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -69,9 +100,10 @@ export function LandingProposalForm({
   const [uploading, setUploading] = useState(false);
 
   const [form, setForm] = useState<ProposalFormState>({
+    programmeYear: 0,
     title: "",
     reference: `FS-${new Date().getFullYear()}-${Math.floor(Math.random() * 900 + 100)}`,
-    organisation: "",
+    organisation: user?.role === "Applicant" ? (user.organization ?? "") : "",
     contactPerson: user?.name ?? "",
     contactPosition: "",
     contactPhone: "",
@@ -100,8 +132,8 @@ export function LandingProposalForm({
         traditionalAuthority: "",
         localAuthority: "",
         community: "",
-        lat: 0,
-        lng: 0,
+        lat: NaN,
+        lng: NaN,
         year: 1,
         description: "",
       },
@@ -123,29 +155,43 @@ export function LandingProposalForm({
 
   const [submittedProposal, setSubmittedProposal] = useState<Proposal | null>(null);
 
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     try {
       const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
       if (saved) {
-        setForm((prev) => ({ ...prev, ...JSON.parse(saved) }));
+        setForm((prev) => ({
+          ...prev,
+          ...JSON.parse(saved, (k, v) => (v === null && (k === "lat" || k === "lng") ? NaN : v)),
+        }));
       }
     } catch {
       /* ignore */
     }
-  }, []);
+    setReady(true);
+  }, [DRAFT_STORAGE_KEY]);
 
   useEffect(() => {
-    localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(form));
-    setAutoSaveNotice(
-      `Auto-saved at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
-    );
-  }, [form]);
+    if (!ready || submittedProposal) return;
+    try {
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(form));
+      setAutoSaveNotice(
+        `${t("wizard.saved")} ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
+      );
+    } catch {
+      setAutoSaveNotice(null);
+    }
+  }, [form, ready, submittedProposal, DRAFT_STORAGE_KEY]);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!ALLOWED_FILE_TYPES.includes(file.type)) {
+    if (
+      !file.size ||
+      !/[.](pdf|docx?|xlsx?)$/i.test(file.name) ||
+      (file.type && !ALLOWED_FILE_TYPES.includes(file.type))
+    ) {
       toast.error(t("wizard.budget.invalidType"));
       return;
     }
@@ -156,7 +202,9 @@ export function LandingProposalForm({
 
     setUploading(true);
     try {
-      const result = await uploadFn({ data: { fileName: file.name, fileSize: file.size } });
+      const data = new FormData();
+      data.append("plan", file);
+      const result = await uploadFn({ data });
       setForm((p) => ({
         ...p,
         budgetPlanFileName: file.name,
@@ -183,6 +231,13 @@ export function LandingProposalForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (activeStep !== 7 || saving || submittedProposal || uploading) return;
+    for (let i = 1; i <= 6; i++)
+      if (!isStepValid(i)) {
+        setActiveStep(i);
+        return;
+      }
+
     if (!form.title || !form.reference || !form.contactEmail) {
       toast.error(t("wizard.submitError"));
       return;
@@ -203,21 +258,18 @@ export function LandingProposalForm({
     }
     setSaving(true);
     try {
-      const newProp = buildProposalFromState(form);
-      if (user?.id) newProp.createdByUserId = user.id;
-      newProp.status = "Submitted for review";
-      newProp.submittedAt = new Date().toISOString();
-      newProp.approvalHistory = [
-        {
-          id: `apv_${Math.random().toString(36).slice(2, 9)}`,
-          status: "Submitted for review",
-          by: form.contactPerson || user?.email || "Applicant",
-          comment: "Submitted via online proposal portal after final review.",
-          at: new Date().toISOString(),
-        },
-      ];
-      await saveFn({ data: newProp });
-
+      const result = await saveFn({ data: { form, confirmed: true } });
+      if (result.duplicate) {
+        toast.error(t("wizard.duplicate"));
+        return;
+      }
+      const newProp = result.proposal;
+      setSubmittedProposal(newProp);
+      void queries.invalidateQueries({ queryKey: ["appData"] });
+      void queries.invalidateQueries({ queryKey: ["dashboardStats"] });
+      try {
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch {}
       const nameParts = form.contactPerson.trim().split(/\s+/);
       const trackingPayload = buildTrackingPayload(
         "landing-proposal-form",
@@ -239,10 +291,12 @@ export function LandingProposalForm({
         company_name: "Organisation",
         title: "Project Title",
       };
-      postTrackingEvent(trackingPayload);
+      try {
+        postTrackingEvent(trackingPayload);
+      } catch {
+        /* Submission is already saved. */
+      }
 
-      setSubmittedProposal(newProp);
-      localStorage.removeItem(DRAFT_STORAGE_KEY);
       toast.success(t("wizard.submitSuccess"));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("wizard.submitFailed"));
@@ -260,11 +314,13 @@ export function LandingProposalForm({
           form.contactPerson?.trim() &&
           form.contactPosition?.trim() &&
           form.contactPhone?.trim() &&
-          form.contactEmail?.trim() &&
+          /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.contactEmail) &&
           !!form.acknowledgements[1],
         );
       case 2:
         return Boolean(
+          [1, 2, 3].includes(form.programmeYear) &&
+          isWithinOneYear(form.startDate, form.endDate) &&
           form.title?.trim() &&
           form.description?.trim() &&
           form.objectives?.trim() &&
@@ -275,7 +331,8 @@ export function LandingProposalForm({
         );
       case 3:
         return Boolean(
-          form.currency?.trim() &&
+          /^[A-Z]{3}$/.test(form.currency) &&
+          !uploading &&
           form.annualBudget !== "" &&
           Number(form.annualBudget) > 0 &&
           form.budgetPlanFileName?.trim() &&
@@ -287,7 +344,12 @@ export function LandingProposalForm({
           form.locations &&
           form.locations.length > 0 &&
           form.locations.every(
-            (loc) => loc.country?.trim() && loc.district?.trim() && loc.community?.trim(),
+            (loc) =>
+              loc.country?.trim() &&
+              loc.district?.trim() &&
+              loc.community?.trim() &&
+              loc.localAuthority?.trim() &&
+              validPoint(loc.lat, loc.lng),
           ) &&
           !!form.acknowledgements[4],
         );
@@ -302,7 +364,10 @@ export function LandingProposalForm({
       case 6:
         // Community needs assessment — all communities must have justification
         return Boolean(
-          form.communityAssessments.length > 0 &&
+          form.locations.length === form.communityAssessments.length &&
+          form.locations.every((l) =>
+            form.communityAssessments.some((a) => a.locationId === l.id),
+          ) &&
           form.communityAssessments.every(
             (a) =>
               a.povertySituation?.trim() &&
@@ -326,6 +391,7 @@ export function LandingProposalForm({
   };
 
   const handleStepClick = (targetStep: number) => {
+    if (submittedProposal || saving || uploading) return;
     if (targetStep <= activeStep) {
       setActiveStep(targetStep);
       return;
@@ -375,7 +441,7 @@ export function LandingProposalForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={(e) => e.preventDefault()} className="space-y-6">
       <div className="space-y-2">
         <div className="flex items-center justify-between text-xs sm:text-sm font-medium text-muted-foreground">
           <span>
@@ -415,135 +481,155 @@ export function LandingProposalForm({
         </div>
       </div>
 
-      {activeStep === 1 && (
-        <StepOrganisation
-          form={form}
-          setForm={setForm}
-          onNext={() => {
-            if (!isStepValid(1)) {
-              toast.error(t("wizard.s1.required"));
-              return;
-            }
-            setActiveStep(2);
-          }}
-        />
+      {activeStep <= 6 && (
+        <div className="space-y-2">
+          <p className="text-sm">
+            {t(activeStep === 6 ? "wizard.s6a.desc" : "wizard.s" + activeStep + ".desc")}
+          </p>
+          <AcknowledgementCheck
+            step={activeStep}
+            form={form}
+            setForm={setForm}
+            label={t("wizard.ack")}
+          />
+        </div>
       )}
+      <fieldset
+        className="min-w-0"
+        disabled={activeStep <= 6 && !form.acknowledgements[activeStep]}
+      >
+        {activeStep === 1 && (
+          <StepOrganisation
+            form={form}
+            setForm={setForm}
+            onNext={() => {
+              if (!isStepValid(1)) {
+                toast.error(t("wizard.s1.required"));
+                return;
+              }
+              setActiveStep(2);
+            }}
+          />
+        )}
 
-      {activeStep === 2 && (
-        <StepProjectInfo
-          form={form}
-          setForm={setForm}
-          onPrev={() => setActiveStep(1)}
-          onNext={() => {
-            if (!isStepValid(2)) {
-              toast.error(t("wizard.s2.required"));
-              return;
-            }
-            if (!isWithinOneYear(form.startDate, form.endDate)) {
-              toast.error(t("wizard.dateRangeError"));
-              return;
-            }
-            setActiveStep(3);
-          }}
-        />
-      )}
+        {activeStep === 2 && (
+          <StepProjectInfo
+            form={form}
+            setForm={setForm}
+            onPrev={() => setActiveStep(1)}
+            onNext={() => {
+              if (!isStepValid(2)) {
+                toast.error(t("wizard.s2.required"));
+                return;
+              }
+              if (!isWithinOneYear(form.startDate, form.endDate)) {
+                toast.error(t("wizard.dateRangeError"));
+                return;
+              }
+              setActiveStep(3);
+            }}
+          />
+        )}
 
-      {activeStep === 3 && (
-        <StepFunding
-          form={form}
-          setForm={setForm}
-          uploading={uploading}
-          fileInputRef={fileInputRef}
-          onFileSelect={handleFileSelect}
-          onRemoveFile={removeBudgetFile}
-          onPrev={() => setActiveStep(2)}
-          onNext={() => {
-            if (!isStepValid(3)) {
-              toast.error(t("wizard.s3.required"));
-              return;
-            }
-            if (!form.budgetPlanFileName) {
-              toast.error(t("wizard.budget.required"));
-              return;
-            }
-            setActiveStep(4);
-          }}
-        />
-      )}
+        {activeStep === 3 && (
+          <StepFunding
+            form={form}
+            setForm={setForm}
+            uploading={uploading}
+            fileInputRef={fileInputRef}
+            onFileSelect={handleFileSelect}
+            onRemoveFile={removeBudgetFile}
+            onPrev={() => setActiveStep(2)}
+            onNext={() => {
+              if (!isStepValid(3)) {
+                toast.error(t("wizard.s3.required"));
+                return;
+              }
+              if (!form.budgetPlanFileName) {
+                toast.error(t("wizard.budget.required"));
+                return;
+              }
+              setActiveStep(4);
+            }}
+          />
+        )}
 
-      {activeStep === 4 && (
-        <StepLocations
-          form={form}
-          setForm={setForm}
-          onPrev={() => setActiveStep(3)}
-          onNext={() => {
-            if (!isStepValid(4)) {
-              toast.error(t("wizard.s4.required"));
-              return;
-            }
-            // Sync community assessments array with current locations
-            setForm((p) => {
-              const existing = p.communityAssessments ?? [];
-              const synced = p.locations.map((loc) => {
-                const found = existing.find((a) => a.locationId === loc.id);
-                return (
-                  found ?? {
-                    locationId: loc.id,
-                    povertySituation: "",
-                    keyChallenges: "",
-                    selectionJustification: "",
-                    interventionJustification: "",
-                    expectedBenefits: "",
-                  }
-                );
+        {activeStep === 4 && (
+          <StepLocations
+            form={form}
+            setForm={setForm}
+            onPrev={() => setActiveStep(3)}
+            onNext={() => {
+              if (!isStepValid(4)) {
+                toast.error(t("wizard.s4.required"));
+                return;
+              }
+              // Sync community assessments array with current locations
+              setForm((p) => {
+                const existing = p.communityAssessments ?? [];
+                const synced = p.locations.map((loc) => {
+                  const found = existing.find((a) => a.locationId === loc.id);
+                  return (
+                    found ?? {
+                      locationId: loc.id,
+                      povertySituation: "",
+                      keyChallenges: "",
+                      selectionJustification: "",
+                      interventionJustification: "",
+                      expectedBenefits: "",
+                    }
+                  );
+                });
+                return { ...p, communityAssessments: synced };
               });
-              return { ...p, communityAssessments: synced };
-            });
-            setActiveStep(5);
-          }}
-        />
-      )}
+              setActiveStep(5);
+            }}
+          />
+        )}
 
-      {activeStep === 5 && (
-        <StepTargets
-          form={form}
-          setForm={setForm}
-          saving={saving}
-          onPrev={() => setActiveStep(4)}
-          onNext={() => {
-            if (!isStepValid(5)) {
-              toast.error(t("wizard.s5.required") || "Please complete this section.");
-              return;
-            }
-            setActiveStep(6);
-          }}
-        />
-      )}
+        {activeStep === 5 && (
+          <StepTargets
+            form={form}
+            setForm={setForm}
+            saving={saving}
+            onPrev={() => setActiveStep(4)}
+            onNext={() => {
+              if (!isStepValid(5)) {
+                toast.error(t("wizard.s5.required") || "Please complete this section.");
+                return;
+              }
+              setActiveStep(6);
+            }}
+          />
+        )}
 
-      {activeStep === 6 && (
-        <StepCommunityAssessment
-          form={form}
-          setForm={setForm}
-          onPrev={() => setActiveStep(5)}
-          onNext={() => {
-            if (!isStepValid(6)) {
-              toast.error(t("wizard.s6a.required") || "Please complete all community assessments.");
-              return;
-            }
-            setActiveStep(7);
-          }}
-        />
-      )}
+        {activeStep === 6 && (
+          <StepCommunityAssessment
+            form={form}
+            setForm={setForm}
+            onPrev={() => setActiveStep(5)}
+            onNext={() => {
+              if (!isStepValid(6)) {
+                toast.error(
+                  t("wizard.s6a.required") || "Please complete all community assessments.",
+                );
+                return;
+              }
+              setActiveStep(7);
+            }}
+          />
+        )}
 
-      {activeStep === 7 && (
-        <StepFinalReview
-          form={form}
-          submittedProposal={submittedProposal}
-          onEdit={(step: number) => setActiveStep(step)}
-          onSubmit={handleSubmit}
-          saving={saving}
-        />
-      )}
+        {activeStep === 7 && (
+          <StepFinalReview
+            form={form}
+            submittedProposal={submittedProposal}
+            onEdit={(step: number) => setActiveStep(step)}
+            onSubmit={handleSubmit}
+            saving={saving}
+          />
+        )}
+      </fieldset>
     </form>
   );
 }

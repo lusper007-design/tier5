@@ -1,3 +1,4 @@
+import { ProposalLoadError } from "@/components/proposal-load-error";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -92,15 +93,20 @@ function DashboardPage() {
   const fetchStats = useServerFn(getDashboardStats);
   const fetchData = useServerFn(getAppData);
 
-  const { data: stats, isLoading: statsLoading } = useQuery({
+  const {
+    data: stats,
+    isError: statsError,
+    isLoading: statsLoading,
+  } = useQuery({
     queryKey: ["dashboardStats"],
     queryFn: () => fetchStats(),
   });
 
-  const { data: appData } = useQuery({
+  const { data: appData, isError: appError } = useQuery({
     queryKey: ["appData"],
     queryFn: () => fetchData(),
   });
+  if (appError || statsError) return <ProposalLoadError />;
 
   if (statsLoading || !stats || !appData) {
     return (

@@ -1,6 +1,7 @@
 import type { Proposal, ProjectLocation } from "@/lib/types";
 
 export interface ProposalFormState {
+  programmeYear: number;
   title: string;
   reference: string;
   organisation: string;
@@ -69,19 +70,39 @@ export function sanitizeBudget(value: number): number {
   return value;
 }
 
-// Validate that an implementation period does not exceed one year (365 days).
-export function isWithinOneYear(start: string, end: string): boolean {
-  if (!start || !end) return true;
-  const s = new Date(start).getTime();
-  const e = new Date(end).getTime();
-  if (Number.isNaN(s) || Number.isNaN(e)) return true;
-  if (e < s) return false; // end cannot precede start
-  const days = (e - s) / (1000 * 60 * 60 * 24);
-  return days <= 366; // allow annual periods spanning two calendar years (leap-safe)
+export function isWithinOneYear(start: string, end: string) {
+  const valid = (v: string) =>
+    /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+    Number.isFinite(Date.parse(v)) &&
+    new Date(v).toISOString().slice(0, 10) === v;
+  if (!valid(start) || !valid(end) || start > end) return false;
+  const anniversary = new Date(start);
+  anniversary.setUTCFullYear(anniversary.getUTCFullYear() + 1);
+  return Date.parse(end) < anniversary.getTime();
 }
-
+export function partnerKey(name: string) {
+  return name
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+}
+export function validPoint(lat: number, lng: number) {
+  return (
+    Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+  );
+}
 export function buildProposalFromState(state: ProposalFormState): Proposal {
+  const amount = Number(state.annualBudget);
+  const year = state.programmeYear;
+  const target = () => ({
+    registeredHouseholds: 0,
+    certifiedHouseholds: 0,
+    registeredCommunities: 0,
+    certifiedCommunities: 0,
+  });
   return {
+    programmeYear: year,
+    acknowledgements: state.acknowledgements,
     id: `prop_${Math.random().toString(36).slice(2, 9)}`,
     reference: state.reference,
     tier: "TIER 5 - Boots on the Ground",
@@ -99,154 +120,48 @@ export function buildProposalFromState(state: ProposalFormState): Proposal {
     title: state.title,
     description: state.description,
     objectives: state.objectives,
-    startDate: state.startDate || `${state.startYear || new Date().getFullYear()}-01-01`,
-    endDate: state.endDate || `${state.endYear || new Date().getFullYear()}-12-31`,
+    startDate: state.startDate || `${state.startYear || new Date().getUTCFullYear()}-01-01`,
+    endDate: state.endDate || `${state.endYear || new Date().getUTCFullYear()}-12-31`,
     startYear: state.startDate
-      ? new Date(state.startDate).getFullYear() || state.startYear
+      ? new Date(state.startDate).getUTCFullYear() || state.startYear
       : state.startYear,
-    endYear: state.endDate ? new Date(state.endDate).getFullYear() || state.endYear : state.endYear,
+    endYear: state.endDate
+      ? new Date(state.endDate).getUTCFullYear() || state.endYear
+      : state.endYear,
     currency: state.currency,
     totalCost: Number(state.annualBudget) || 0,
     annualBudget: Number(state.annualBudget) || 0,
-    year1Budget: Number(state.annualBudget) || 0,
-    year2Budget: Number(state.annualBudget) || 0,
-    year3Budget: Number(state.annualBudget) || 0,
-    fundingRequirements: state.fundingRequirements,
+    year1Budget: year === 1 ? amount : 0,
+    year2Budget: year === 2 ? amount : 0,
+    year3Budget: year === 3 ? amount : 0,
+    fundingRequirements: "",
     budgetPlanFileName: state.budgetPlanFileName,
     budgetPlanFileUrl: state.budgetPlanFileUrl,
     budgetPlanFileSize: state.budgetPlanFileSize,
-    locations: state.locations,
-    targets: [
-      {
-        registeredHouseholds: 400,
-        certifiedHouseholds: 200,
-        registeredCommunities: 8,
-        certifiedCommunities: 4,
-      },
-      {
-        registeredHouseholds: 400,
-        certifiedHouseholds: 300,
-        registeredCommunities: 8,
-        certifiedCommunities: 6,
-      },
-      {
-        registeredHouseholds: 400,
-        certifiedHouseholds: 400,
-        registeredCommunities: 8,
-        certifiedCommunities: 8,
-      },
-    ],
+    locations: state.locations.map((l) => ({ ...l, year })),
+    targets: [target(), target(), target()],
     targetPopulation: state.targetPopulation,
-    demographics: "60% female-headed households, average household size 5.",
-    locationDescription: "Rural communities with limited access to clean water and sanitation.",
-    povertySituation: "High poverty incidence (>70%), seasonal food insecurity.",
-    justification: "FARM STEW's integrated approach provides lasting self-reliance.",
-    cycleYear1: "Community introduction, registration, baseline survey, weekly training.",
-    cycleYear2: "Coaching, volunteer engagement, certification assessments.",
-    cycleYear3: "Sustainability assessment and final certification.",
     generalObjective: state.generalObjective,
-    outcomes: [
-      {
-        id: "o1",
-        name: "Fight Hunger",
-        problem: "Low crop yields & seasonal food gaps",
-        intervention: "Organic farming & garden training",
-        expectedOutcome: "Year-round food security",
-        indicators: "% households with gardens",
-      },
-      {
-        id: "o2",
-        name: "Save Lives",
-        problem: "Child malnutrition & preventable diseases",
-        intervention: "Nutrition education & clean water",
-        expectedOutcome: "Improved child growth & weight",
-        indicators: "Child weight & health score",
-      },
-      {
-        id: "o3",
-        name: "Alleviate Poverty",
-        problem: "Lack of household income",
-        intervention: "VSLA & small business coaching",
-        expectedOutcome: "Increased savings & enterprise",
-        indicators: "Average household monthly savings",
-      },
-      {
-        id: "o4",
-        name: "Restore Hope",
-        problem: "Social isolation & helplessness",
-        intervention: "Community engagement & mentorship",
-        expectedOutcome: "Cohesive, empowered communities",
-        indicators: "Community volunteer count",
-      },
-      {
-        id: "o5",
-        name: "Promote Self-reliance",
-        problem: "Dependency on external aid",
-        intervention: "FARM STEW 9-recipe certification",
-        expectedOutcome: "Certified self-reliant households",
-        indicators: "% certified households",
-      },
-    ],
-    outputs: [
-      {
-        id: "op1",
-        name: "Productive gardens and farms",
-        description: "Vegetable garden setup & organic composting",
-        targetBeneficiaries: 1200,
-        annualTargets: [400, 400, 400],
-        indicators: "% with gardens",
-        activities: "Garden training & seed distribution",
-        responsible: "Field Trainer",
-        progress: 0,
-      },
-      {
-        id: "op2",
-        name: "Child nutrition and healthy weight",
-        description: "Nutritious recipe demonstrations",
-        targetBeneficiaries: 1200,
-        annualTargets: [400, 400, 400],
-        indicators: "Nutritional score",
-        activities: "Nutrition workshops",
-        responsible: "Field Trainer",
-        progress: 0,
-      },
-    ],
-    activities: [
-      {
-        id: "a1",
-        title: "Community launch meeting",
-        responsible: state.contactPerson,
-        startDate: state.startDate || "2025-01-15",
-        endDate: state.endDate || "2025-02-15",
-        budget: Number(state.annualBudget) || 0,
-        expectedResults: "Community buy-in & leader engagement",
-        status: "Planned",
-        year: 1,
-      },
-    ],
-    methodology: [
-      "Training of Trainers (TOT)",
-      "Behaviour Change Communication",
-      "Total Community Engagement",
-    ],
-    orgStructure: "Country Coordinator → Field Trainers → Volunteers",
+    demographics: "",
+    locationDescription: "",
+    povertySituation: "",
+    justification: "",
+    cycleYear1: "",
+    cycleYear2: "",
+    cycleYear3: "",
+    outcomes: [],
+    outputs: [],
+    activities: [],
+    methodology: [],
+    orgStructure: "",
     budget: [
       {
-        id: "b1",
-        category: "Personnel",
-        description: "Staff salaries & field stipends",
-        year1: 60000,
-        year2: 55000,
-        year3: 50000,
-        expenditure: 0,
-      },
-      {
-        id: "b2",
-        category: "Operations",
-        description: "Field logistics & training supplies",
-        year1: 30000,
-        year2: 25000,
-        year3: 20000,
+        id: "annual",
+        category: "Annual budget",
+        description: state.title,
+        year1: year === 1 ? amount : 0,
+        year2: year === 2 ? amount : 0,
+        year3: year === 3 ? amount : 0,
         expenditure: 0,
       },
     ],

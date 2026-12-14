@@ -1,95 +1,77 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-
-// Fix default Leaflet icon paths in Vite
-delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-  iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-  shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-});
-
-interface LocationPickerMapProps {
-  lat: number;
-  lng: number;
-  communityName: string;
-  onChange: (lat: number, lng: number) => void;
-}
+import { validPoint } from "@/lib/proposal-form-helpers";
+import { useTranslation } from "@/lib/i18n-provider";
 
 export default function LocationPickerMap({
   lat,
   lng,
   communityName,
   onChange,
-}: LocationPickerMapProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const markerRef = useRef<L.Marker | null>(null);
-
+}: {
+  lat: number;
+  lng: number;
+  communityName: string;
+  onChange: (a: number, b: number) => void;
+}) {
+  const { t } = useTranslation();
+  const node = useRef<HTMLDivElement>(null);
+  const map = useRef<L.Map | null>(null);
+  const pin = useRef<L.Marker | null>(null);
+  const change = useRef(onChange);
+  change.current = onChange;
   useEffect(() => {
-    if (!containerRef.current) return;
-
-    if (!mapRef.current) {
-      const initialLat = isNaN(lat) || lat === 0 ? -13.98 : lat;
-      const initialLng = isNaN(lng) || lng === 0 ? 33.78 : lng;
-
-      const map = L.map(containerRef.current).setView([initialLat, initialLng], 9);
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/">OSM</a>',
-        maxZoom: 18,
-      }).addTo(map);
-
-      const marker = L.marker([initialLat, initialLng], { draggable: true }).addTo(map);
-      marker
-        .bindPopup(`<b>${communityName || "Selected Location"}</b><br/>Drag or click map to move`)
-        .openPopup();
-
-      marker.on("dragend", () => {
-        const pos = marker.getLatLng();
-        onChange(Number(pos.lat.toFixed(5)), Number(pos.lng.toFixed(5)));
-      });
-
-      map.on("click", (e: L.LeafletMouseEvent) => {
-        marker.setLatLng(e.latlng);
-        marker.setPopupContent(
-          `<b>${communityName || "Selected Location"}</b><br/>${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`,
-        );
-        onChange(Number(e.latlng.lat.toFixed(5)), Number(e.latlng.lng.toFixed(5)));
-      });
-
-      mapRef.current = map;
-      markerRef.current = marker;
-    } else {
-      const validLat = isNaN(lat) || lat === 0 ? -13.98 : lat;
-      const validLng = isNaN(lng) || lng === 0 ? 33.78 : lng;
-      markerRef.current?.setLatLng([validLat, validLng]);
-      mapRef.current.panTo([validLat, validLng]);
-    }
-
-    return () => {
-      // Don't teardown eagerly on hot re-renders, but teardown on unmount
+    if (!node.current) return;
+    const m = L.map(node.current, { minZoom: 2 }).setView([0, 0], 2);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "© OpenStreetMap contributors",
+    }).addTo(m);
+    const marker = L.marker([0, 0], {
+      draggable: true,
+      icon: L.divIcon({
+        html: '<div style="border:3px solid white;border-radius:50%;background:#176534;width:22px;height:22px;box-shadow:0 1px 5px #444"></div>',
+        iconSize: [22, 22],
+        className: "",
+      }),
+    });
+    const select = (point: L.LatLng) => {
+      const p = point.wrap();
+      if (validPoint(p.lat, p.lng)) change.current(+p.lat.toFixed(6), +p.lng.toFixed(6));
     };
-  }, [lat, lng, communityName, onChange]);
-
-  useEffect(() => {
+    m.on("click", (e) => select(e.latlng));
+    marker.on("dragend", () => select(marker.getLatLng()));
+    map.current = m;
+    pin.current = marker;
     return () => {
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-      }
+      m.remove();
+      map.current = null;
+      pin.current = null;
     };
   }, []);
-
+  useEffect(() => {
+    const m = map.current,
+      marker = pin.current;
+    if (!m || !marker) return;
+    if (!validPoint(lat, lng)) {
+      marker.remove();
+      return;
+    }
+    const zoom = m.hasLayer(marker) ? m.getZoom() : Math.max(m.getZoom(), 10);
+    marker.setLatLng([lat, lng]).addTo(m);
+    m.setView([lat, lng], zoom, { animate: false });
+  }, [lat, lng]);
   return (
-    <div className="relative overflow-hidden rounded-lg border border-border shadow-sm">
-      <div ref={containerRef} className="h-64 w-full z-0" />
-      <div className="absolute bottom-2 left-2 z-10 bg-background/90 px-2 py-1 rounded text-xs text-foreground backdrop-blur border border-border">
-        Click map or drag pin to update GPS:{" "}
-        <span className="font-mono font-semibold text-primary">
-          {lat}, {lng}
-        </span>
-      </div>
+    <div className="overflow-hidden rounded-lg border">
+      <div
+        ref={node}
+        aria-label={communityName || t("wizard.s4.community")}
+        className="h-64 w-full z-0"
+      />
+      <p className="p-2 text-xs">
+        {t("wizard.map")} {validPoint(lat, lng) ? [lat, lng].join(", ") : "—"}
+      </p>
     </div>
   );
 }

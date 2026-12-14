@@ -155,17 +155,6 @@ export function StepCommunityAssessment({
           );
         })}
 
-        {/* Section acknowledgement */}
-        <AcknowledgementCheck
-          step={6}
-          form={form}
-          setForm={setForm}
-          label={
-            t("wizard.ack") ||
-            "I have read and understood the information and requirements provided in this section."
-          }
-        />
-
         <div className="flex justify-between pt-4">
           <Button type="button" variant="outline" onClick={onPrev} className="gap-2">
             <ArrowLeft className="h-4 w-4" /> {t("wizard.previous")}

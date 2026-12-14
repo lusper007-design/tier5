@@ -46,6 +46,13 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const url = new URL(request.url);
+    if (url.hostname === "impact360.fsvlc.org" && ["GET", "HEAD"].includes(request.method)) {
+      url.protocol = "https:";
+      url.hostname = "tier5.fsvlc.org";
+      url.port = "";
+      return Response.redirect(url.href, 307);
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

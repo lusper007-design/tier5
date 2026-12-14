@@ -1,3 +1,4 @@
+import { ProposalSummary } from "@/components/proposal-summary";
 import React from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -22,20 +23,11 @@ export function StepFinalReview({
   onSubmit: (e: React.FormEvent) => void;
   saving: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [confirming, setConfirming] = React.useState(false);
   const [confirmed, setConfirmed] = React.useState(false);
 
   const proposalToExport = submittedProposal ?? buildProposalFromState(form);
-
-  const sections = [
-    { num: 1, label: t("wizard.s1.title") || "Organisation Information" },
-    { num: 2, label: t("wizard.s2.title") || "Project Information" },
-    { num: 3, label: t("wizard.s3.title") || "Funding Summary" },
-    { num: 4, label: t("wizard.s4.title") || "Project Locations" },
-    { num: 5, label: t("wizard.s5.title") || "Targets & Context" },
-    { num: 6, label: t("wizard.s6a.title") || "Community Needs Assessment" },
-  ];
 
   if (submittedProposal) {
     return (
@@ -65,7 +57,7 @@ export function StepFinalReview({
               </div>
               <Button
                 type="button"
-                onClick={() => exportProposalToPdf(submittedProposal)}
+                onClick={() => exportProposalToPdf(submittedProposal, locale)}
                 className="w-full gap-2 font-bold"
               >
                 <Download className="h-4 w-4" /> {t("wizard.s6.exportPdf") || "Export PDF"}
@@ -84,7 +76,7 @@ export function StepFinalReview({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => exportProposalToWord(submittedProposal)}
+                onClick={() => exportProposalToWord(submittedProposal, locale)}
                 className="w-full gap-2 font-bold"
               >
                 <Download className="h-4 w-4" /> {t("wizard.s6.exportWord") || "Export Word"}
@@ -109,55 +101,7 @@ export function StepFinalReview({
         </CardDescription>
       </CardHeader>
       <CardContent className="p-6 space-y-5">
-        {/* Section review list with edit buttons */}
-        <div className="space-y-2">
-          {sections.map((s) => (
-            <div
-              key={s.num}
-              className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/10"
-            >
-              <span className="text-sm font-medium text-foreground">
-                {s.num}. {s.label}
-              </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => onEdit(s.num)}
-                className="text-xs"
-              >
-                {t("wizard.s7.edit") || "Edit"}
-              </Button>
-            </div>
-          ))}
-        </div>
-
-        {/* Proposal preview summary */}
-        <div className="rounded-xl border border-border p-4 space-y-2 text-xs text-muted-foreground">
-          <div className="flex justify-between">
-            <span>{t("wizard.s1.organisation") || "Organisation"}:</span>
-            <span className="text-foreground font-medium">{form.organisation || "—"}</span>
-          </div>
-          <div className="flex justify-between">
-            <span>{t("wizard.s2.projectTitle") || "Project Title"}:</span>
-            <span className="text-foreground font-medium">{form.title || "—"}</span>
-          </div>
-          <div className="flex justify-between">
-            <span>{t("wizard.s1.reference") || "Reference"}:</span>
-            <span className="text-foreground font-medium">{form.reference}</span>
-          </div>
-          <div className="flex justify-between">
-            <span>{t("wizard.s3.annualBudget") || "Annual Budget"}:</span>
-            <span className="text-foreground font-medium">
-              {form.currency} {form.annualBudget || "—"}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span>{t("wizard.s4.community") || "Communities"}:</span>
-            <span className="text-foreground font-medium">{form.locations.length}</span>
-          </div>
-        </div>
-
+        <ProposalSummary proposal={proposalToExport} edit={onEdit} />
         {/* Final confirmation */}
         <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 p-4 space-y-3">
           <div className="flex gap-2">
@@ -187,7 +131,7 @@ export function StepFinalReview({
             <ArrowLeft className="h-4 w-4" /> {t("wizard.previous")}
           </Button>
           <Button
-            type="submit"
+            type="button"
             disabled={!confirmed || saving}
             onClick={(e) => {
               e.preventDefault();

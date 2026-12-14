@@ -1,3 +1,5 @@
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { ProposalFormState } from "./proposal-form-helpers";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type {
@@ -60,8 +62,14 @@ function notify(n: Omit<Notification, "id" | "at" | "read">) {
 // client — this server fn only looks up the in-app user record for session
 // hydration. It never validates or stores passwords.
 export const authenticate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d) => z.object({ email: z.string().email() }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    if (
+      typeof context.claims.email !== "string" ||
+      context.claims.email.toLowerCase() !== data.email.toLowerCase()
+    )
+      throw new Error("Sign in with this account.");
     const user = store.users.find((u) => u.email.toLowerCase() === data.email.toLowerCase());
     if (!user || !user.active) {
       throw new Error("Account not found or inactive.");
@@ -86,8 +94,14 @@ export const authenticate = createServerFn({ method: "POST" })
 
 // Look up an app-level user by email (for session restoration from Cloud Auth).
 export const getAppUserByEmail = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .validator((d) => z.object({ email: z.string().email() }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    if (
+      typeof context.claims.email !== "string" ||
+      context.claims.email.toLowerCase() !== data.email.toLowerCase()
+    )
+      throw new Error("Sign in with this account.");
     const user = store.users.find((u) => u.email.toLowerCase() === data.email.toLowerCase());
     if (!user) {
       throw new Error("App user not found.");
@@ -123,276 +137,116 @@ export const requestPasswordReset = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-// Ensure the provisioned Superadmin has a Cloud Auth account with the
-// bootstrap password. Called on login attempt for the superadmin email.
-export const ensureSuperadminAccount = createServerFn({ method: "POST" })
-  .validator((d) => z.object({ email: z.string().email() }).parse(d))
-  .handler(async ({ data }) => {
-    if (data.email.toLowerCase() !== SUPERADMIN_EMAIL.toLowerCase()) {
-      throw new Error("Not authorized.");
-    }
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      // Try to create the admin user with the bootstrap password.
-      // If the user already exists, this will error — that's expected.
-      await supabaseAdmin.auth.admin.createUser({
-        email: SUPERADMIN_EMAIL,
-        password: "Mw@1p0p0",
-        email_confirm: true,
-        user_metadata: {
-          name: "Yohane Chepe",
-          role: "Superadmin",
-          country: "Malawi",
-        },
-      });
-    } catch (err) {
-      // User may already exist — update the password instead
-      try {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: users } = await supabaseAdmin.auth.admin.listUsers();
-        const found = users?.users?.find(
-          (u) => u.email?.toLowerCase() === SUPERADMIN_EMAIL.toLowerCase(),
-        );
-        if (found) {
-          await supabaseAdmin.auth.admin.updateUserById(found.id, {
-            password: "Mw@1p0p0",
-            email_confirm: true,
-          });
-        }
-      } catch {
-        // Best-effort — if Cloud is unreachable, fall back to app store
-      }
-    }
-    return { ok: true };
-  });
-
-// Creates (or refreshes) the app-level user record. Idempotent so a retry
-// after a failed Cloud signUp does not block re-registration. The Cloud Auth
-// account (email + password + verification email) is created by the browser
-// client via supabase.auth.signUp, which sends the confirmation email.
-export const registerApplicant = createServerFn({ method: "POST" })
-  .validator((d: { name: string; email: string; country: string; organization: string }) => d)
-  .handler(async ({ data }) => {
-    const emailNorm = data.email.trim().toLowerCase();
-    const existing = store.users.find((u) => u.email.toLowerCase() === emailNorm);
-    if (existing) {
-      // Refresh metadata for an existing applicant record (idempotent retry).
-      existing.name = data.name.trim() || existing.name;
-      existing.country = data.country || existing.country;
-      existing.organization = data.organization?.trim() || existing.organization;
-      existing.active = true;
-      return {
-        id: existing.id,
-        name: existing.name,
-        email: existing.email,
-        role: existing.role,
-        country: existing.country,
-        organization: existing.organization,
-        emailVerified: existing.emailVerified ?? false,
-      };
-    }
-    const newUser: User = {
-      id: `usr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      name: data.name.trim(),
-      email: emailNorm,
-      role: "Applicant",
-      country: data.country || "Global",
-      organization: data.organization?.trim(),
-      active: true,
-      emailVerified: false,
-      createdAt: new Date().toISOString(),
-    };
-    store.users.push(newUser);
-    log(newUser.name, `Applicant account registered (${emailNorm})`);
-    return {
-      id: newUser.id,
-      name: newUser.name,
-      email: newUser.email,
-      role: newUser.role,
-      country: newUser.country,
-      organization: newUser.organization,
-      emailVerified: false,
-    };
-  });
-
-// Records email verification for the app-level user. It only succeeds when Cloud
-// Auth reports the address as confirmed, meaning the applicant clicked the link
-// in their verification email. It never confirms an address on its own.
-export const markEmailVerified = createServerFn({ method: "POST" })
-  .validator((d: { email: string }) => d)
-  .handler(async ({ data }) => {
-    const emailNorm = data.email.trim().toLowerCase();
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: list, error: listErr } = await supabaseAdmin.auth.admin.listUsers({
-      page: 1,
-      perPage: 1000,
-    });
-    if (listErr) {
-      throw new Error("Verification could not be checked. Please try again.");
-    }
-    const found = list?.users?.find((u) => u.email?.toLowerCase() === emailNorm);
-    if (!found || !found.email_confirmed_at) {
-      throw new Error(
-        "This email address has not been verified yet. Open the verification link sent to your inbox.",
-      );
-    }
-
-    let user = store.users.find((u) => u.email.toLowerCase() === emailNorm);
-    if (!user) {
-      user = {
-        id: `usr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name: emailNorm.split("@")[0] || "Applicant",
-        email: emailNorm,
-        role: "Applicant",
-        country: "Global",
-        active: true,
-        emailVerified: true,
-        createdAt: new Date().toISOString(),
-      };
-      store.users.push(user);
-    } else {
-      user.emailVerified = true;
-    }
-
-    log(user.name, `Email verified (${emailNorm})`);
-    return {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      country: user.country,
-      organization: user.organization,
-      emailVerified: true,
-    };
-  });
-
 // ---------- Data reads ----------
-export const getAppData = createServerFn({ method: "GET" }).handler(async () => store);
-
-export const getDashboardStats = createServerFn({ method: "GET" }).handler(async () => {
-  const approved = store.proposals.filter((p) => p.status === "Approved");
-  const totalBudget = store.proposals.reduce((s, p) => s + p.totalCost, 0);
-  const totalExpenditure = store.proposals.reduce(
-    (s, p) => s + p.budget.reduce((b, i) => b + i.expenditure, 0),
-    0,
-  );
-  const countries = new Set(store.proposals.map((p) => p.locations[0]?.country).filter(Boolean));
-  const districts = new Set(store.proposals.flatMap((p) => p.locations.map((l) => l.district)));
-  return {
-    activeProgrammes: approved.length,
-    totalProposals: store.proposals.length,
-    countries: countries.size,
-    districts: districts.size,
-    communitiesEngaged: store.communities.length,
-    registeredHouseholds: store.households.length,
-    certifiedHouseholds: store.households.filter((h) => h.certified).length,
-    registeredCommunities: store.communities.length,
-    certifiedCommunities: store.communities.filter((c) => c.certified).length,
-    activeTrainers: store.trainers.filter((t) => t.active).length,
-    totalBudget,
-    totalExpenditure,
-    pendingApprovals: store.proposals.filter((p) =>
-      ["Submitted for review", "Under review", "Revision requested"].includes(p.status),
-    ).length,
-    upcomingActivities: store.proposals
-      .flatMap((p) => p.activities)
-      .filter((a) => a.status === "In Progress" || a.status === "Planned").length,
-  };
-});
+export const getAppData = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { readProposals } = await import("./annual.server");
+    const scope = await readProposals(context.userId);
+    return {
+      ...store,
+      ...scope,
+      users: scope.canReviewProposals
+        ? store.users.map(({ temporaryPassword, verificationCode, ...safe }) => ({
+            ...safe,
+            hasTemporaryPassword: Boolean(temporaryPassword),
+          }))
+        : [],
+      auditLogs: scope.canReviewProposals ? store.auditLogs : [],
+    };
+  });
+export const getDashboardStats = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { readProposals } = await import("./annual.server");
+    const { proposals } = await readProposals(context.userId);
+    const approved = proposals.filter((p) => p.status === "Approved");
+    const totalBudget = proposals.reduce((s, p) => s + p.totalCost, 0);
+    const totalExpenditure = proposals.reduce(
+      (s, p) => s + p.budget.reduce((b, i) => b + i.expenditure, 0),
+      0,
+    );
+    const countries = new Set(proposals.map((p) => p.locations[0]?.country).filter(Boolean));
+    const districts = new Set(proposals.flatMap((p) => p.locations.map((l) => l.district)));
+    return {
+      activeProgrammes: approved.length,
+      totalProposals: proposals.length,
+      countries: countries.size,
+      districts: districts.size,
+      communitiesEngaged: store.communities.length,
+      registeredHouseholds: store.households.length,
+      certifiedHouseholds: store.households.filter((h) => h.certified).length,
+      registeredCommunities: store.communities.length,
+      certifiedCommunities: store.communities.filter((c) => c.certified).length,
+      activeTrainers: store.trainers.filter((t) => t.active).length,
+      totalBudget,
+      totalExpenditure,
+      pendingApprovals: proposals.filter((p) =>
+        ["Submitted for review", "Under review", "Revision requested"].includes(p.status),
+      ).length,
+      upcomingActivities: proposals
+        .flatMap((p) => p.activities)
+        .filter((a) => a.status === "In Progress" || a.status === "Planned").length,
+    };
+  });
 
 // ---------- Proposals ----------
-const ProposalSchema = z.custom<Proposal>();
 
 export const saveProposal = createServerFn({ method: "POST" })
-  .validator((d) => ProposalSchema.parse(d as Proposal))
-  .handler(async ({ data }) => {
-    const idx = store.proposals.findIndex((p) => p.id === data.id);
-    if (idx >= 0) {
-      store.proposals[idx] = { ...data, updatedAt: new Date().toISOString() };
-      log(data.createdBy, `Updated proposal ${data.reference}`);
-    } else {
-      store.proposals.unshift({ ...data, updatedAt: new Date().toISOString() });
-      log(data.createdBy, `Created proposal ${data.reference}`);
-    }
-    return store.proposals.find((p) => p.id === data.id)!;
-  });
-
-// ---------- Budget Implementation Plan upload ----------
+  .middleware([requireSupabaseAuth])
+  .validator((v: { form: ProposalFormState; confirmed: boolean }) => v)
+  .handler(async ({ context, data }) =>
+    (await import("./annual.server")).submit(context.userId, data),
+  );
 export const uploadBudgetPlan = createServerFn({ method: "POST" })
-  .validator((d) =>
-    z
-      .object({
-        fileName: z.string().min(1).max(255),
-        fileSize: z
-          .number()
-          .min(1)
-          .max(10 * 1024 * 1024),
-      })
-      .parse(d),
-  )
-  .handler(async ({ data }) => {
-    // Validate file extension (server-side)
-    const ext = data.fileName.split(".").pop()?.toLowerCase();
-    const allowed = ["pdf", "doc", "docx", "xls", "xlsx"];
-    if (!ext || !allowed.includes(ext)) {
-      throw new Error("Unsupported file type. Allowed: PDF, DOC, DOCX, XLS, XLSX.");
-    }
-    // In production, this uploads to Cloud Storage; here we return a stable URL.
-    const fileId = `bp_${Math.random().toString(36).slice(2, 11)}`;
-    const url = `https://vibe.filesafe.space/farmstew/budget-plans/${fileId}-${encodeURIComponent(
-      data.fileName,
-    )}`;
-    return { url, fileName: data.fileName, fileSize: data.fileSize };
-  });
-
+  .middleware([requireSupabaseAuth])
+  .validator((v: FormData) => v)
+  .handler(async ({ context, data }) =>
+    (await import("./annual.server")).upload(context.userId, data),
+  );
+export const getPlan = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((key: string) => z.string().uuid().parse(key))
+  .handler(async ({ context, data }) =>
+    (await import("./annual.server")).download(context.userId, data),
+  );
 export const updateProposalStatus = createServerFn({ method: "POST" })
-  .validator((d) =>
+  .middleware([requireSupabaseAuth])
+  .validator((v: { id: string; status: string; by: string; comment: string }) =>
     z
       .object({
-        id: z.string(),
-        status: z.string(),
-        by: z.string(),
-        comment: z.string(),
+        id: z.string().uuid(),
+        status: z.enum([
+          "Under review",
+          "Approved",
+          "Rejected",
+          "Revision requested",
+          "Archived",
+          "Submitted for review",
+        ]),
+        comment: z.string().max(2000),
       })
-      .parse(d),
+      .parse(v),
   )
-  .handler(async ({ data }) => {
-    const p = store.proposals.find((x) => x.id === data.id);
-    if (!p) throw new Error("Proposal not found");
-    p.status = data.status as ProposalStatus;
-    p.approvalHistory.push({
-      id: `apv_${Math.random().toString(36).slice(2, 9)}`,
-      status: data.status as ProposalStatus,
-      by: data.by,
-      comment: data.comment,
-      at: new Date().toISOString(),
-    });
-    p.updatedAt = new Date().toISOString();
-    log(data.by, `Set proposal ${p.reference} to ${data.status}`);
-    notify({
-      title: `Proposal ${data.status}`,
-      body: `${p.title} — ${data.comment || "Status updated"}.`,
-      type: data.status === "Approved" ? "approval" : "proposal",
-    });
+  .handler(async ({ context, data }) => {
+    const p = await (
+      await import("./annual.server")
+    ).review(context.userId, data.id, data.status, data.comment);
+    log(context.userId, "Updated " + p.reference + " to " + p.status);
     return p;
   });
-
-export const deleteProposal = createServerFn({ method: "POST" })
-  .validator((d) => z.object({ id: z.string(), by: z.string() }).parse(d))
-  .handler(async ({ data }) => {
-    const p = store.proposals.find((x) => x.id === data.id);
-    store.proposals = store.proposals.filter((x) => x.id !== data.id);
-    if (p) log(data.by, `Deleted proposal ${p.reference}`);
-    return { ok: true };
-  });
-
 // ---------- Users ----------
 const UserSchema = z.custom<User>();
 
 export const saveUser = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d) => UserSchema.parse(d as User))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    if (
+      context.claims.email?.toLowerCase() !== SUPERADMIN_EMAIL.toLowerCase() &&
+      context.claims.app_metadata?.["tier5_admin"] !== true
+    )
+      throw new Error("Administrator access required.");
     // Protect Superadmin role assignment: only an existing Superadmin may
     // create or promote to Superadmin. The initial Superadmin is seeded.
     if (data.role === "Superadmin" && data.email.toLowerCase() !== SUPERADMIN_EMAIL) {
@@ -458,8 +312,14 @@ export const saveUser = createServerFn({ method: "POST" })
   });
 
 export const deleteUser = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d) => z.object({ id: z.string() }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    if (
+      context.claims.email?.toLowerCase() !== SUPERADMIN_EMAIL.toLowerCase() &&
+      context.claims.app_metadata?.["tier5_admin"] !== true
+    )
+      throw new Error("Administrator access required.");
     store.users = store.users.filter((u) => u.id !== data.id);
     log("System", "Deleted user");
     return { ok: true };

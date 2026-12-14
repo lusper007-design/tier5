@@ -1,9 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { markEmailVerified } from "@/lib/store.functions";
-import { checkEmailStatus, type EmailStatusResult } from "@/lib/auth-status.functions";
-import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,126 +44,46 @@ export const Route = createFileRoute("/verify-email")({
 function VerifyEmailPage() {
   const { t } = useTranslation();
   const { theme, toggleTheme } = useTheme();
-  const { updateUserSession } = useAuth();
   const search = Route.useSearch();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState(search.email || "");
   const [resending, setResending] = useState(false);
-  const [autoRedirecting, setAutoRedirecting] = useState(false);
-  const [emailStatus, setEmailStatus] = useState<EmailStatusResult | null>(null);
-  const [checkingStatus, setCheckingStatus] = useState(false);
   const [hashError, setHashError] = useState<string | null>(null);
 
-  const markVerified = useServerFn(markEmailVerified);
-  const checkStatus = useServerFn(checkEmailStatus);
-
-  // If Cloud Auth redirected back here with a verified token (email link click),
-  // the session is now established and email_confirmed_at is set.
-  const justVerified = search.verified === "1";
-
-  const handleConfirmVerified = async (targetEmail?: string) => {
-    const e = (targetEmail || email).trim().toLowerCase();
-    if (!e) {
-      toast.error("Please enter your registered email address.");
-      return;
-    }
-    try {
-      const verified = await markVerified({ data: { email: e } });
-      updateUserSession({
-        id: verified.id,
-        name: verified.name,
-        email: verified.email,
-        role: verified.role,
-        country: verified.country,
-        organization: verified.organization,
-        emailVerified: true,
-      });
-    } catch (err) {
-      setAutoRedirecting(false);
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : "This email address has not been verified yet. Open the verification link sent to your inbox.",
+  // A link parameter alone cannot establish an authenticated session.
+  const [justVerified, setVerified] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!active) return;
+      const u = data.user;
+      const verified = Boolean(
+        u?.email_confirmed_at &&
+        u.email &&
+        (!search.email || u.email.toLowerCase() === search.email.toLowerCase()),
       );
-      return;
-    }
-    toast.success(
-      t("auth.emailVerifiedSuccess") || "Email verified successfully! You can now sign in.",
-    );
-    navigate({ to: "/login", search: { email: e } });
-  };
-
-  // Detect email link confirmation via search query, hash fragment, or session
-  useEffect(() => {
-    // Check URL hash for Supabase auth redirect errors
-    if (typeof window !== "undefined" && window.location.hash) {
-      try {
-        const hashParams = new URLSearchParams(window.location.hash.substring(1));
-        const errDesc = hashParams.get("error_description");
-        if (errDesc) {
-          setHashError(decodeURIComponent(errDesc.replace(/\+/g, " ")));
-        }
-      } catch {
-        /* ignore */
-      }
-    }
-
-    // 1. Check if Supabase session is established from link click
-    supabase.auth.getUser().then(({ data }) => {
-      if (data?.user?.email) {
-        if (!email) setEmail(data.user.email);
-        if (data.user.email_confirmed_at && !autoRedirecting) {
-          setAutoRedirecting(true);
-          void handleConfirmVerified(data.user.email);
-        }
-      }
-    });
-
-    // 2. Check search param ?verified=1
-    if (justVerified && !autoRedirecting) {
-      setAutoRedirecting(true);
-      void handleConfirmVerified();
-    }
-
-    // 3. Listen for auth state change (e.g. token hash parsed)
-    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if ((event === "SIGNED_IN" || event === "USER_UPDATED") && session?.user?.email) {
-        if (!autoRedirecting) {
-          setAutoRedirecting(true);
-          void handleConfirmVerified(session.user.email);
-        }
-      }
-    });
-    return () => sub.subscription.unsubscribe();
-  }, [justVerified, autoRedirecting]);
-
-  // Check Cloud Auth status for the current email (confirm state, typo check)
-  useEffect(() => {
-    const target = email.trim().toLowerCase();
-    if (!target || !target.includes("@")) {
-      setEmailStatus(null);
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setCheckingStatus(true);
-      try {
-        const res = await checkStatus({ data: { email: target } });
-        if (!cancelled) setEmailStatus(res);
-      } catch {
-        if (!cancelled) setEmailStatus(null);
-      } finally {
-        if (!cancelled) setCheckingStatus(false);
-      }
-    }, 400);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
+      setVerified(verified);
+      if (verified && u?.email) setEmail(u.email);
     };
-  }, [email]);
-
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    setHashError(params.get("error_description"));
+    void refresh();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") setVerified(false);
+      if (event === "SIGNED_IN" || event === "USER_UPDATED")
+        setTimeout(() => {
+          if (active) void refresh();
+        }, 0);
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [search.email]);
   const handleResend = async () => {
     const targetEmail = email.trim().toLowerCase();
     if (!targetEmail) {
@@ -196,13 +112,6 @@ function VerifyEmailPage() {
       toast.success(
         t("auth.verificationResent") || "A new verification link has been sent to your email!",
       );
-      // Refresh status after resending
-      try {
-        const res = await checkStatus({ data: { email: targetEmail } });
-        setEmailStatus(res);
-      } catch {
-        /* ignore */
-      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to resend verification email.";
       toast.error(msg);
@@ -280,7 +189,7 @@ function VerifyEmailPage() {
                   </p>
                 </div>
                 <Button
-                  onClick={() => void handleConfirmVerified()}
+                  onClick={() => navigate({ to: "/login", search: { email } })}
                   className="w-full font-bold gap-2 py-5 text-sm"
                 >
                   {t("auth.verifyAndProceed") || "I've Verified My Email — Sign In"}
@@ -302,62 +211,6 @@ function VerifyEmailPage() {
                     required
                   />
                 </div>
-
-                {emailStatus?.typoWarning && (
-                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 space-y-1.5 text-xs">
-                    <div className="flex items-center gap-2 font-bold text-amber-800 dark:text-amber-200">
-                      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                      <span>Possible Email Typo Detected</span>
-                    </div>
-                    <p className="text-amber-800 dark:text-amber-300 leading-relaxed">
-                      {emailStatus.typoWarning}
-                    </p>
-                    <div className="pt-1">
-                      <Link
-                        to="/register"
-                        className="font-bold underline text-amber-900 dark:text-amber-100 hover:text-foreground"
-                      >
-                        Register with correct email address →
-                      </Link>
-                    </div>
-                  </div>
-                )}
-
-                {emailStatus?.emailConfirmed && (
-                  <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 space-y-2 text-xs">
-                    <div className="flex items-center gap-2 font-bold text-emerald-800 dark:text-emerald-200">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                      <span>Email Already Verified!</span>
-                    </div>
-                    <p className="text-emerald-700 dark:text-emerald-300">
-                      Your email address is already confirmed in Cloud Auth. You can proceed
-                      directly to sign in.
-                    </p>
-                    <Button
-                      onClick={() => navigate({ to: "/login", search: { email } })}
-                      className="w-full text-xs font-bold py-2.5 gap-1.5"
-                    >
-                      Proceed to Sign In
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                )}
-
-                {emailStatus?.exists && !emailStatus?.emailConfirmed && (
-                  <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 p-3 space-y-1 text-xs text-blue-900 dark:text-blue-200">
-                    <div className="flex items-center gap-1.5 font-bold">
-                      <Clock className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>Awaiting Confirmation Click</span>
-                    </div>
-                    <p className="text-[11px] leading-relaxed opacity-90">
-                      Verification link was sent
-                      {emailStatus.confirmationSentAt
-                        ? ` on ${new Date(emailStatus.confirmationSentAt).toLocaleTimeString()}`
-                        : ""}
-                      . Please check your inbox and spam folder.
-                    </p>
-                  </div>
-                )}
 
                 <div className="rounded-xl border border-border bg-muted/40 px-4 py-3 flex items-start gap-3">
                   <Mail className="h-5 w-5 text-primary shrink-0 mt-0.5" />
