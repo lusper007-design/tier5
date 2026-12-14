@@ -79,7 +79,7 @@ export const enExtra: Dict = {
   "wizard.s2.startDate": "Start Date",
   "wizard.s2.endDate": "End Date",
   "wizard.s2.startDateHelp": "Country-specific launch date (day, month and year)",
-  "wizard.s2.endDateHelp": "Scheduled 3-year completion date (day, month and year)",
+  "wizard.s2.endDateHelp": "Last day of the annual proposal period (one year maximum, inclusive)",
 
   // Reminders
   "reminders.scheduleTitle2": "Schedule a Reminder",

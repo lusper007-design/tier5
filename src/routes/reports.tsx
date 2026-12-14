@@ -160,7 +160,7 @@ function buildReportContent(
         "The annual cycle demonstrated measurable improvement in household nutrition, sanitation, and enterprise outcomes. Sustainability assessments confirm continued compliance two years post-certification for graduated communities.",
     },
     budget: {
-      title: dict["reports.budget"] ?? "Three-Year Proposal Budget vs Actuals",
+      title: dict["reports.budget"] ?? "Annual Proposal Budget vs Actuals",
       type: dict["reports.typeFinancial"] ?? "Financial",
       period: String(now.getFullYear()),
       preparedBy: "Finance Officer",

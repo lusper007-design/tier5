@@ -1,7 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { registerApplicant } from "@/lib/store.functions";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -245,7 +243,6 @@ function RegisterPage() {
   const { theme, toggleTheme } = useTheme();
   const { signUp } = useAuth();
   const navigate = useNavigate();
-  const registerFn = useServerFn(registerApplicant);
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -290,24 +287,6 @@ function RegisterPage() {
 
     setSubmitting(true);
     try {
-      // 1. Create/refresh the app-level user record (role, country, org metadata).
-      //    Wrapped so it never blocks the Cloud Auth account creation below.
-      try {
-        await registerFn({
-          data: {
-            name: fullName.trim(),
-            email: email.trim(),
-            country,
-            organization: organization.trim(),
-          },
-        });
-      } catch {
-        // App-store write is best-effort; Cloud Auth is the source of truth.
-      }
-
-      // 2. Create the Cloud Auth account — this sends a verification email
-      //    with a clickable confirmation link. If the account already exists,
-      //    signUp() resends the verification link instead of failing.
       await signUp({
         email: email.trim(),
         password,

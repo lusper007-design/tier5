@@ -57,8 +57,9 @@ export function StepFunding({
         <div>
           <label className="text-xs font-bold">{t("wizard.s3.currency")} *</label>
           <Input
+            maxLength={3}
             value={form.currency}
-            onChange={(e) => setForm((p) => ({ ...p, currency: e.target.value }))}
+            onChange={(e) => setForm((p) => ({ ...p, currency: e.target.value.toUpperCase() }))}
           />
         </div>
 
@@ -67,7 +68,8 @@ export function StepFunding({
           <label className="text-xs font-bold">{t("wizard.s3.annualBudget")} *</label>
           <Input
             type="number"
-            min={1}
+            min={0.01}
+            step="any"
             required
             placeholder={t("wizard.s3.annualBudgetPh") || "e.g. 50000"}
             value={form.annualBudget === 0 ? "" : form.annualBudget}
@@ -88,10 +90,24 @@ export function StepFunding({
 
         {/* Budget Implementation Plan — mandatory document upload */}
         <div className="space-y-2">
+          <p className="mb-3">
+            {t("wizard.s3.totalCost")}{" "}
+            <strong>
+              {form.currency} {form.annualBudget || 0}
+            </strong>
+          </p>
           <label className="text-xs font-bold">{t("wizard.s3.budgetPlan")} *</label>
 
           {!form.budgetPlanFileName ? (
             <div
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
               onClick={() => fileInputRef.current?.click()}
               className="border-2 border-dashed border-border rounded-xl p-6 text-center cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-colors"
             >
@@ -127,6 +143,7 @@ export function StepFunding({
           <input
             ref={fileInputRef}
             type="file"
+            disabled={uploading}
             accept=".pdf,.doc,.docx,.xls,.xlsx"
             onChange={onFileSelect}
             className="hidden"
@@ -167,7 +184,8 @@ export function StepLocations({
   const [pingingIndex, setPingingIndex] = React.useState<number | null>(null);
 
   const handlePingLocation = (idx: number) => {
-    if (typeof window === "undefined" || !navigator.geolocation) {
+    const id = form.locations[idx]?.id;
+    if (!window.isSecureContext || !navigator.geolocation) {
       toast.error(t("wizard.gps.unsupported") || "Geolocation is not supported by your browser");
       return;
     }
@@ -181,7 +199,7 @@ export function StepLocations({
         const lng = Number(pos.coords.longitude.toFixed(6));
         setForm((prev) => ({
           ...prev,
-          locations: prev.locations.map((loc, i) => (i === idx ? { ...loc, lat, lng } : loc)),
+          locations: prev.locations.map((loc, i) => (loc.id === id ? { ...loc, lat, lng } : loc)),
         }));
         setPingingIndex(null);
         toast.success(
@@ -190,7 +208,7 @@ export function StepLocations({
       },
       (err) => {
         setPingingIndex(null);
-        toast.error(`${t("wizard.gps.error") || "GPS Error"}: ${err.message}`);
+        toast.error(t(err.code === 1 ? "wizard.denied" : "wizard.unavailable"));
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     );
@@ -208,9 +226,9 @@ export function StepLocations({
           traditionalAuthority: "",
           localAuthority: "",
           community: "",
-          lat: 0,
-          lng: 0,
-          year: 1,
+          lat: NaN,
+          lng: NaN,
+          year: p.programmeYear,
           description: "",
         },
       ],
@@ -232,7 +250,7 @@ export function StepLocations({
           <CardTitle className="text-xl flex items-center gap-2">
             <MapPin className="h-5 w-5 text-primary" /> {t("wizard.s4.title")}
           </CardTitle>
-          <CardDescription>{t("wizard.s4.desc")}</CardDescription>
+          <CardDescription>{t("wizard.gpsGuide")}</CardDescription>
         </div>
         <Button type="button" size="sm" onClick={addLocation} className="gap-1.5 font-bold">
           <Plus className="h-4 w-4" /> {t("wizard.s4.addLocation")}
@@ -252,7 +270,7 @@ export function StepLocations({
                   size="sm"
                   variant="outline"
                   onClick={() => handlePingLocation(idx)}
-                  disabled={pingingIndex === idx}
+                  disabled={pingingIndex !== null}
                   className="gap-1.5 text-xs font-bold border-primary/40 text-primary hover:bg-primary/10"
                 >
                   {pingingIndex === idx ? (
@@ -285,7 +303,8 @@ export function StepLocations({
                   {t("wizard.s4.country")}
                 </label>
                 <Input
-                  placeholder="e.g. Malawi"
+                  placeholder="Malawi"
+                  maxLength={150}
                   value={loc.country}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -303,7 +322,8 @@ export function StepLocations({
                   {t("wizard.s4.district")}
                 </label>
                 <Input
-                  placeholder="e.g. Machinga"
+                  placeholder="Machinga"
+                  maxLength={150}
                   value={loc.district}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -321,7 +341,8 @@ export function StepLocations({
                   {t("wizard.s4.ta")}
                 </label>
                 <Input
-                  placeholder="e.g. Local Authority / TA Liwonde"
+                  placeholder="Local Authority / TA Liwonde"
+                  maxLength={150}
                   value={loc.localAuthority ?? loc.traditionalAuthority ?? ""}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -339,7 +360,8 @@ export function StepLocations({
                   {t("wizard.s4.community")}
                 </label>
                 <Input
-                  placeholder="e.g. Mthawira"
+                  placeholder="Mthawira"
+                  maxLength={150}
                   value={loc.community}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -354,38 +376,16 @@ export function StepLocations({
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="text-[11px] font-bold text-muted-foreground">
-                  {t("wizard.s4.year")}
-                </label>
-                <Input
-                  type="number"
-                  min={1}
-                  max={3}
-                  value={loc.year}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    setForm((prev) => ({
-                      ...prev,
-                      locations: prev.locations.map((l, i) =>
-                        i === idx ? { ...l, year: val } : l,
-                      ),
-                    }));
-                  }}
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-bold text-muted-foreground">
-                  {t("wizard.s4.lat")}
-                </label>
+                <label className="text-[11px] font-bold">{t("wizard.s4.lat")}</label>
                 <Input
                   type="number"
                   step="any"
-                  value={loc.lat || ""}
-                  placeholder="e.g. -15.12345"
+                  value={Number.isFinite(loc.lat) ? loc.lat : ""}
+                  placeholder="-15.12345"
                   onChange={(e) => {
-                    const val = Number(e.target.value);
+                    const val = e.target.valueAsNumber;
                     setForm((prev) => ({
                       ...prev,
                       locations: prev.locations.map((l, i) => (i === idx ? { ...l, lat: val } : l)),
@@ -400,10 +400,10 @@ export function StepLocations({
                 <Input
                   type="number"
                   step="any"
-                  value={loc.lng || ""}
-                  placeholder="e.g. 35.12345"
+                  value={Number.isFinite(loc.lng) ? loc.lng : ""}
+                  placeholder="35.12345"
                   onChange={(e) => {
-                    const val = Number(e.target.value);
+                    const val = e.target.valueAsNumber;
                     setForm((prev) => ({
                       ...prev,
                       locations: prev.locations.map((l, i) => (i === idx ? { ...l, lng: val } : l)),
@@ -434,7 +434,9 @@ export function StepLocations({
                   onChange={(lat, lng) => {
                     setForm((prev) => ({
                       ...prev,
-                      locations: prev.locations.map((l, i) => (i === idx ? { ...l, lat, lng } : l)),
+                      locations: prev.locations.map((l, i) =>
+                        l.id === loc.id ? { ...l, lat, lng } : l,
+                      ),
                     }));
                   }}
                 />
@@ -449,6 +451,7 @@ export function StepLocations({
               <Textarea
                 rows={4}
                 placeholder={t("wizard.s4.communityDescPh")}
+                maxLength={2000}
                 value={loc.description ?? ""}
                 onChange={(e) => {
                   const val = e.target.value;

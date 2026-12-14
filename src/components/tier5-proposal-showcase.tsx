@@ -305,7 +305,7 @@ export function Tier5ProposalShowcase({ onApplyClick }: Tier5ProposalShowcasePro
                 {yc.items.map((item, i) => (
                   <li key={i} className="flex items-start gap-2">
                     <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span dangerouslySetInnerHTML={{ __html: item }} />
+                    <span>{item.replace(/<\/?strong>/g, "").replaceAll("&ge;", "≥")}</span>
                   </li>
                 ))}
               </ul>
@@ -401,7 +401,9 @@ export function Tier5ProposalShowcase({ onApplyClick }: Tier5ProposalShowcasePro
               {t("showcase.incentivesHeading")}
             </h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              {t("showcase.incentivesDesc")}
+              {t("showcase.incentivesDesc")
+                .replace(/<\/?strong>/g, "")
+                .replaceAll("&ge;", "≥")}
             </p>
             <div className="grid grid-cols-2 gap-2 sm:gap-2.5 pt-1">
               <div className="p-2 sm:p-2.5 rounded-lg bg-muted/40 border border-border text-xs font-medium flex items-center gap-2">

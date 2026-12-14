@@ -1,15 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  authenticate,
-  requestPasswordReset,
-  getAppUserByEmail,
-  ensureSuperadminAccount,
-} from "./store.functions";
+import { authenticate, requestPasswordReset, getAppUserByEmail } from "./store.functions";
 import { supabase } from "@/integrations/supabase/client";
 import type { Role } from "./types";
-
-const SUPERADMIN_EMAIL = "yohanechepe@gmail.com";
 
 export interface SessionUser {
   id: string;
@@ -47,12 +41,12 @@ const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
 const WARNING_AT_MS = 5 * 60 * 1000; // warn 5 min before lockout
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
   const authFn = useServerFn(authenticate);
   const reset = useServerFn(requestPasswordReset);
   const getAppUser = useServerFn(getAppUserByEmail);
-  const ensureSuperadmin = useServerFn(ensureSuperadminAccount);
 
   // On initial load, restore a Cloud Auth session if one exists.
   useEffect(() => {
@@ -69,7 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (!cancelled && appUser) {
               const resolved: SessionUser = {
                 ...appUser,
-                emailVerified: isEmailConfirmed || (appUser.emailVerified ?? true),
+                emailVerified: isEmailConfirmed,
               };
               setUser(resolved);
               localStorage.setItem(STORAGE_KEY, JSON.stringify(resolved));
@@ -123,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
+        queryClient.clear();
         setUser(null);
         localStorage.removeItem(STORAGE_KEY);
         return;
@@ -206,16 +201,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!email || !password) throw new Error("Please enter your email and password.");
 
     const emailNorm = email.trim().toLowerCase();
-
-    // For the provisioned Superadmin, ensure the Cloud Auth account exists
-    // with the bootstrap password before attempting sign-in.
-    if (emailNorm === SUPERADMIN_EMAIL.toLowerCase()) {
-      try {
-        await ensureSuperadmin({ data: { email: emailNorm } });
-      } catch {
-        // Best-effort — proceed with sign-in regardless
-      }
-    }
 
     // 1. Validate credentials against Cloud Auth (real password validation)
     const { data: authData, error } = await supabase.auth.signInWithPassword({

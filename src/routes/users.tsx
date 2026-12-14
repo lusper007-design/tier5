@@ -450,7 +450,7 @@ function UsersPage() {
                             <Mail className="h-2.5 w-2.5" /> Invited
                           </Badge>
                         )}
-                        {u.temporaryPassword && (
+                        {u.hasTemporaryPassword && (
                           <Badge className="text-[10px] bg-amber-500/10 text-amber-600 border-amber-500/20 gap-1">
                             <KeyRound className="h-2.5 w-2.5" /> Temp PW
                           </Badge>

@@ -15,15 +15,15 @@ import { useAuth } from "@/lib/auth";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "FARM STEW Program Management & Proposal System" },
+      { title: "FARM STEW Tier 5" },
       {
         name: "description",
-        content: "Digitised FARM STEW Three-Year Programme Proposal & Community Management System.",
+        content: "Digitised FARM STEW Annual Tier 5 Proposal & Community Management System.",
       },
-      { property: "og:title", content: "FARM STEW Program Management & Proposal System" },
+      { property: "og:title", content: "FARM STEW Tier 5" },
       {
         property: "og:description",
-        content: "Digitised FARM STEW Three-Year Programme Proposal & Community Management System.",
+        content: "Digitised FARM STEW Annual Tier 5 Proposal & Community Management System.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

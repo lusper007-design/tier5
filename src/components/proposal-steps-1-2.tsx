@@ -31,6 +31,7 @@ export function StepOrganisation({
           <div>
             <label className="text-xs font-bold">{t("wizard.s1.organisation")} *</label>
             <Input
+              maxLength={150}
               required
               placeholder={t("wizard.s1.organisation.ph")}
               value={form.organisation}
@@ -40,6 +41,7 @@ export function StepOrganisation({
           <div>
             <label className="text-xs font-bold">{t("wizard.s1.reference")} *</label>
             <Input
+              maxLength={150}
               required
               placeholder={t("wizard.s1.reference.ph")}
               value={form.reference}
@@ -49,6 +51,7 @@ export function StepOrganisation({
           <div>
             <label className="text-xs font-bold">{t("wizard.s1.contactPerson")} *</label>
             <Input
+              maxLength={150}
               required
               placeholder={t("wizard.s1.contactPerson.ph")}
               value={form.contactPerson}
@@ -58,6 +61,7 @@ export function StepOrganisation({
           <div>
             <label className="text-xs font-bold">{t("wizard.s1.position")} *</label>
             <Input
+              maxLength={150}
               required
               placeholder={t("wizard.s1.position.ph")}
               value={form.contactPosition}
@@ -67,6 +71,7 @@ export function StepOrganisation({
           <div>
             <label className="text-xs font-bold">{t("wizard.s1.phone")} *</label>
             <Input
+              maxLength={150}
               required
               type="tel"
               pattern="^[+]?[\d\s\-()]{5,30}$"
@@ -78,6 +83,7 @@ export function StepOrganisation({
           <div>
             <label className="text-xs font-bold">{t("wizard.s1.email")} *</label>
             <Input
+              maxLength={150}
               required
               type="email"
               placeholder={t("wizard.s1.email.ph")}
@@ -119,8 +125,34 @@ export function StepProjectInfo({
       </CardHeader>
       <CardContent className="p-6 space-y-4">
         <div>
+          <label className="block text-sm mb-4">
+            {t("wizard.year")} *
+            <select
+              className="block w-full rounded-md border p-2 bg-background"
+              required
+              value={form.programmeYear}
+              onChange={(e) => {
+                const programmeYear = Number(e.target.value);
+                setForm((p) => ({
+                  ...p,
+                  programmeYear,
+                  locations: p.locations.map((l) => ({ ...l, year: programmeYear })),
+                }));
+              }}
+            >
+              <option value={0} disabled>
+                —
+              </option>
+              {[1, 2, 3].map((n) => (
+                <option key={n} value={n}>
+                  {t("wizard.s4.year")} {n}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="text-xs font-bold">{t("wizard.s2.projectTitle")} *</label>
           <Input
+            maxLength={150}
             required
             placeholder={t("wizard.s2.projectTitle.ph")}
             value={form.title}
@@ -130,6 +162,7 @@ export function StepProjectInfo({
         <div>
           <label className="text-xs font-bold">{t("wizard.s2.description")} *</label>
           <Textarea
+            maxLength={2000}
             required
             rows={3}
             placeholder={t("wizard.s2.description.ph")}
@@ -140,6 +173,7 @@ export function StepProjectInfo({
         <div>
           <label className="text-xs font-bold">{t("wizard.s2.objectives")} *</label>
           <Textarea
+            maxLength={2000}
             required
             rows={3}
             placeholder={t("wizard.s2.objectives.ph")}
@@ -153,12 +187,13 @@ export function StepProjectInfo({
               {t("wizard.s2.startDate") || "Start Date (Day, Month & Year)"} *
             </label>
             <Input
+              maxLength={150}
               type="date"
               required
-              value={form.startDate || (form.startYear ? `${form.startYear}-01-01` : "")}
+              value={form.startDate}
               onChange={(e) => {
                 const val = e.target.value;
-                const parsedYear = val ? new Date(val).getFullYear() : form.startYear;
+                const parsedYear = val ? new Date(val).getUTCFullYear() : form.startYear;
                 setForm((p) => ({
                   ...p,
                   startDate: val,
@@ -176,12 +211,13 @@ export function StepProjectInfo({
               {t("wizard.s2.endDate") || "End Date (Day, Month & Year)"} *
             </label>
             <Input
+              maxLength={150}
               type="date"
               required
-              value={form.endDate || (form.endYear ? `${form.endYear}-12-31` : "")}
+              value={form.endDate}
               onChange={(e) => {
                 const val = e.target.value;
-                const parsedYear = val ? new Date(val).getFullYear() : form.endYear;
+                const parsedYear = val ? new Date(val).getUTCFullYear() : form.endYear;
                 setForm((p) => ({
                   ...p,
                   endDate: val,

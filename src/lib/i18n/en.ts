@@ -43,7 +43,7 @@ export const en: Dict = {
   "auth.heroLine2": "Saving Lives.",
   "auth.heroLine3": "Restoring Hope.",
   "auth.heroDesc":
-    "Manage three-year programme proposals, community engagement, household certification, monitoring, budgets and reporting — across countries, districts and communities.",
+    "Manage annual programme proposals, community engagement, household certification, monitoring, budgets and reporting — across countries, districts and communities.",
   "auth.statCountries": "Countries",
   "auth.statCommunities": "Communities",
   "auth.statHouseholds": "Households",
@@ -85,7 +85,7 @@ export const en: Dict = {
   "auth.alreadyVerified": "Already verified? Sign in to continue.",
 
   // Landing page
-  "landing.subtitle": "Three-Year Program Proposal Application",
+  "landing.subtitle": "Annual Program Proposal Application",
   "landing.title": "FARM STEW Program Application",
   "landing.description":
     "Digitised proposal entry for Boots on the Ground interventions. Submit programme details, ping GPS coordinates for target communities, and generate certified PDF & Word documents.",
@@ -103,7 +103,7 @@ export const en: Dict = {
   // Showcase (Tier 5 document visualizer) — all translated
   "showcase.heroBadge1": "TIER 5 — Boots on the Ground",
   "showcase.heroBadge2": "3-Year Cycle Framework",
-  "showcase.heroTitle": "FARM STEW Three-Year Program Proposal",
+  "showcase.heroTitle": "FARM STEW Annual Program Proposal",
   "showcase.heroDesc":
     "Equipping rural and vulnerable households with the recipe for abundant life: hands-on training in organic farming, plant-based nutrition, sanitation, enterprise, and water purification to achieve sustainable community certification.",
   "showcase.exploreLink": "Explore 3-Year Model & Outcomes ↓",
@@ -114,8 +114,8 @@ export const en: Dict = {
   "showcase.section1": "Section 1: Program Outcome",
   "showcase.section2": "Section 2: Program Cycle",
   "showcase.sectionOutputs": "Section 3: Project Outputs",
-  "showcase.sectionMethodology": "Section 13: Methodology",
-  "showcase.sectionIncentives": "Section 13.7: Certified Community Incentives",
+  "showcase.sectionMethodology": "Section 4 · Methodology",
+  "showcase.sectionIncentives": "Section 5 · Certified community incentives",
   "showcase.outcomesHeading": "5 Core Pillars of Sustainable Transformation",
   "showcase.outcomesSub":
     "Measured through rigorous baseline and endline assessments across every enrolled household.",
@@ -151,27 +151,25 @@ export const en: Dict = {
   "showcase.submitForCountry": "Submit Proposal for Your Country",
   "showcase.year1.label": "Year 1 (Y1)",
   "showcase.year1.badge": "4 Communities",
-  "showcase.year1.item1":
-    "Trainer coaches <strong>4 communities</strong> weekly (Mon, Tue, Wed, Thu) for 48 weeks.",
+  "showcase.year1.item1": "Trainer coaches 4 communities weekly (Mon, Tue, Wed, Thu) for 48 weeks.",
   "showcase.year1.item2": "50 households registered per community with commitment forms signed.",
-  "showcase.year1.item3": "Baseline survey administered to &ge; 40 households per community.",
+  "showcase.year1.item3": "Baseline survey administered to ≥ 40 households per community.",
   "showcase.year1.item4":
     "Year-end evaluation to certify households meeting full FARM STEW criteria.",
   "showcase.year2.label": "Year 2 (Y2)",
   "showcase.year2.badge": "7 Communities Total",
   "showcase.year2.item1":
-    "Continues coaching <strong>4 Y1 communities 1 day/month</strong> (volunteers handle weekly check-ins).",
+    "Continues coaching 4 Y1 communities 1 day/month (volunteers handle weekly check-ins).",
   "showcase.year2.item2":
-    "Launches <strong>3 new communities</strong> (E, F, G) trained weekly (48 visits/yr each).",
+    "Launches 3 new communities (E, F, G) trained weekly (48 visits/yr each).",
   "showcase.year2.item3": "Total active communities under supervision expands to 7.",
   "showcase.year3.label": "Year 3 (Y3)",
   "showcase.year3.badge": "10 Communities Total",
   "showcase.year3.item1": "Y1 communities visited once every 3 months for sustainability checks.",
   "showcase.year3.item2": "Y2 communities visited 1 day/month.",
-  "showcase.year3.item3":
-    "Launches <strong>final 3 communities</strong> (H, I, J) with 48 weekly trainings.",
+  "showcase.year3.item3": "Launches final 3 communities (H, I, J) with 48 weekly trainings.",
   "showcase.year3.item4":
-    "Endline impact assessment & official <strong>80% community certification</strong> awards.",
+    "Endline impact assessment & official 80% community certification awards.",
   "showcase.outputsHeading": "9 Core Outputs for Certified Homes & Communities",
   "showcase.outputsSub":
     "Clear, verifiable milestones collected through training records and certification audits.",
@@ -219,7 +217,7 @@ export const en: Dict = {
     "Serving all people regardless of creed, race, gender, or marital status under signed partner MoUs.",
   "showcase.incentivesHeading": "80% Certification Threshold & Rewards",
   "showcase.incentivesDesc":
-    "When <strong>&ge; 80%</strong> of registered households become Certified FARM STEW Homes, the community earns official recognition and qualifies for capital development incentives:",
+    "When ≥ 80% of registered households become Certified FARM STEW Homes, the community earns official recognition and qualifies for capital development incentives:",
   "showcase.incentive1": "Protected Boreholes",
   "showcase.incentive2": "Seedlings & Nurseries",
   "showcase.incentive3": "Threshing Floors",
@@ -251,9 +249,9 @@ export const en: Dict = {
   "wizard.s1.email": "Email Address",
   "wizard.s1.email.ph": "name@organization.org",
   "wizard.s2.title": "Section 2: Project Information & Objectives",
-  "wizard.s2.desc": "Title, description and programme timelines",
+  "wizard.s2.desc": "Select one programme year and describe only the work planned for that year.",
   "wizard.s2.projectTitle": "Project Title",
-  "wizard.s2.projectTitle.ph": "e.g. Three-Year Boots on the Ground Community Resilience Programme",
+  "wizard.s2.projectTitle.ph": "e.g. Annual community resilience project",
   "wizard.s2.description": "Project Description",
   "wizard.s2.description.ph":
     "Describe the programme context, target communities and overall intervention...",
@@ -261,9 +259,10 @@ export const en: Dict = {
   "wizard.s2.objectives.ph": "State specific, measurable programme objectives...",
   "wizard.s2.startYear": "Start Year",
   "wizard.s2.endYear": "End Year",
-  "wizard.s3.title": "Section 3: Funding Summary",
-  "wizard.s3.desc": "Annual budget allocation and funding requirements",
-  "wizard.s3.totalCost": "Total Programme Cost",
+  "wizard.s3.title": "Section 3 · Annual budget",
+  "wizard.s3.desc":
+    "Enter the budget for the selected year and attach the Budget Implementation Plan.",
+  "wizard.s3.totalCost": "Total annual cost",
   "wizard.s3.year1": "Year 1 Budget",
   "wizard.s3.year2": "Year 2 Budget",
   "wizard.s3.year3": "Year 3 Budget",
@@ -272,9 +271,9 @@ export const en: Dict = {
   "wizard.s4.title": "Section 4: Project Locations & GPS",
   "wizard.s4.desc": "Add target communities and ping live GPS coordinates",
   "wizard.s4.addLocation": "Add Location",
-  "wizard.s4.ping": "Ping GPS",
+  "wizard.s4.ping": "Use my location",
   "wizard.s4.pinging": "Pinging GPS...",
-  "wizard.s4.unnamed": "Unnamed",
+  "wizard.s4.unnamed": "Community",
   "wizard.s4.country": "Country",
   "wizard.s4.district": "District",
   "wizard.s4.ta": "Local Authority",
@@ -296,17 +295,17 @@ export const en: Dict = {
     "Your annual programme proposal has been received. Use the buttons below to export an official copy.",
   "wizard.next": "Next",
   "wizard.previous": "Previous",
-  "wizard.completeStep": "Please complete Step {step} before proceeding.",
+  "wizard.completeStep": "Complete section {step} first.",
   "wizard.negativeBudget":
     "Budget values cannot be negative. Please enter zero or positive amounts.",
   "wizard.s1.required": "Please fill in all required organisation fields.",
-  "wizard.s2.required": "Please fill in project title, description and objectives.",
+  "wizard.s2.required":
+    "Select the programme year, enter dates within one year and complete all project fields.",
   "wizard.s3.required":
-    "Please enter valid (zero or positive) budget values and funding requirements.",
+    "Enter a three-letter currency code, a positive annual budget and attach the plan.",
   "wizard.s4.required":
-    "Please ensure every target location has country, district, and community filled.",
-  "wizard.s3.totalCostHint":
-    "Total programme cost should equal the sum of the three annual budgets.",
+    "Complete every community, including local authority and valid coordinates.",
+  "wizard.s3.totalCostHint": "The total is the budget for the selected year.",
   "wizard.s4.loadingMap": "Loading Interactive Map...",
   "wizard.s4.communityDesc": "Community Description (socioeconomic context & justification)",
   "wizard.s4.communityDescPh":
@@ -316,13 +315,14 @@ export const en: Dict = {
   "wizard.submitting": "Submitting Proposal...",
   "wizard.submitProposal": "Submit Official Proposal",
   "wizard.s6.pdfTitle": "Official FARM STEW PDF",
-  "wizard.s6.pdfDesc": "Includes official letterhead, logo, GPS tables and budget totals.",
-  "wizard.s6.wordTitle": "Microsoft Word Document (.doc)",
+  "wizard.s6.pdfDesc": "Print or save the annual proposal, including coordinates and assessments.",
+  "wizard.s6.wordTitle": "Microsoft Word Document (.docx)",
   "wizard.s6.wordDesc": "Editable Word document for offline editing or donor sharing.",
   "wizard.s6.viewPortal": "View In System Portal",
   "wizard.gps.requesting": "Requesting live GPS coordinates...",
   "wizard.gps.captured": "GPS coordinates captured",
-  "wizard.gps.unsupported": "Geolocation is not supported by your browser",
+  "wizard.gps.unsupported":
+    "Device location requires HTTPS and a supported browser. Select the point on the map or enter coordinates.",
   "wizard.gps.error": "GPS Error",
 
   // Navigation
@@ -387,7 +387,7 @@ export const en: Dict = {
 
   // Proposals list
   "proposals.title": "Programme Proposals",
-  "proposals.subtitle": "Digitised three-year programme proposal documents and approval workflows.",
+  "proposals.subtitle": "Digitised annual programme proposal documents and approval workflows.",
   "proposals.new": "New Proposal",
   "proposals.search": "Search by title, reference, contact person...",
   "proposals.status": "Status:",
@@ -677,7 +677,7 @@ export const en: Dict = {
   "reports.quarterlyDesc": "Progress against target indicators across 5 outcomes.",
   "reports.annual": "Annual Programme Impact Report",
   "reports.annualDesc": "Full year achievements, household certifications and impact.",
-  "reports.budget": "Three-Year Proposal Budget vs Actuals",
+  "reports.budget": "Annual Proposal Budget vs Actuals",
   "reports.budgetDesc": "Financial summary, expenditure and budget variances.",
   "reports.certification": "Household & Community Certification Summary",
   "reports.certificationDesc": "Certified households, communities and badges.",
@@ -703,7 +703,7 @@ export const en: Dict = {
 
   // New proposal form extras
   "np.createTitle": "Create New Programme Proposal",
-  "np.documentSubtitle": "Digitised FARM STEW Three-Year Proposal Document",
+  "np.documentSubtitle": "Digitised FARM STEW Annual Proposal Document",
   "np.saving": "Saving...",
   "np.saveDraft": "Save Proposal Draft",
   "np.titleRefRequired": "Please enter a title and reference code.",
@@ -749,4 +749,49 @@ export const en: Dict = {
   "wizard.dateRangeError":
     "The implementation period must not exceed one year. Please adjust your end date.",
   "showcase.outputLabel": "Output",
+  "wizard.ack": "I have read and understood this section. ",
+  "wizard.saved": "Draft saved at",
+  "wizard.continue": "Continue",
+  "wizard.year": "Programme year covered by this proposal",
+  "wizard.goalHint": "State the main objective for this year.",
+  "wizard.peopleHint":
+    "Describe the households, smallholder farmers, women and young people who will benefit.",
+  "wizard.s2.startDate": "Start date",
+  "wizard.s2.endDate": "End date",
+  "wizard.s2.startDateHelp": "First day of this proposal period",
+  "wizard.s2.endDateHelp": "Last day of this proposal period, up to one year inclusive",
+  "wizard.s3.annualBudgetPh": "Enter the annual amount",
+  "wizard.budget.requiredAmount": "Enter a positive annual amount.",
+  "wizard.gpsGuide":
+    "At the community, choose Use my location and allow location access. If you are elsewhere, zoom in and click the community on the map or enter decimal latitude and longitude. Check the pin before continuing.",
+  "wizard.map": "Click the map or drag the pin to adjust the coordinates.",
+  "wizard.denied": "Location access denied. Allow location in site settings or use the map.",
+  "wizard.unavailable": "Location unavailable. Try again outdoors or use the map.",
+  "wizard.s5.required": "Enter the objective and target population.",
+  "wizard.s6a.title": "Section 6 · Community needs and financial justification",
+  "wizard.s6a.desc": "Explain why each proposed village needs financial support.",
+  "wizard.s6a.hint": "Use local evidence for each community. Complete all five fields.",
+  "wizard.s6a.poverty": "Poverty situation",
+  "wizard.s6a.challenges": "Main challenges",
+  "wizard.s6a.selection": "Reason for selecting this community",
+  "wizard.s6a.intervention": "Justification for financial intervention",
+  "wizard.s6a.benefits": "Expected benefits",
+  "wizard.s6a.required": "Complete every community assessment.",
+  "wizard.s7.title": "Section 7 · Final review",
+  "wizard.s7.desc": "Check the full proposal. You can still edit each section.",
+  "wizard.s7.edit": "Edit",
+  "wizard.s7.warning": "Only one Tier 5 proposal is allowed per union or mission.",
+  "wizard.s7.confirm": "I confirm that the information is accurate and ready for submission.",
+  "wizard.s7.submitOfficial": "Submit official proposal",
+  "wizard.s7.submitted": "Proposal submitted",
+  "wizard.s7.submittedDesc": "Proposal received for review. Reference ",
+  "wizard.duplicate":
+    "This partner already has a Tier 5 proposal. Contact the coordinator about changes.",
+  "wizard.planFailed": "Could not retrieve the budget plan.",
+  "wizard.popup": "Allow pop-ups to print or save a PDF.",
+  "wizard.s6a.poverty.ph": "Describe poverty and its effects on households.",
+  "wizard.s6a.challenges.ph": "What barriers do residents face?",
+  "wizard.s6a.selection.ph": "Why this village?",
+  "wizard.s6a.intervention.ph": "What cannot be achieved without financial support?",
+  "wizard.s6a.benefits.ph": "What will change for households?",
 };

@@ -49,12 +49,12 @@ export const Route = createFileRoute("/proposals/")({
       { title: "Programme Proposals — FARM STEW Tier 5" },
       {
         name: "description",
-        content: "Manage, review and approve FARM STEW three-year programme proposals in Tier 5.",
+        content: "Manage, review and approve FARM STEW annual programme proposals in Tier 5.",
       },
       { property: "og:title", content: "Programme Proposals — FARM STEW Tier 5" },
       {
         property: "og:description",
-        content: "Manage, review and approve FARM STEW three-year programme proposals in Tier 5.",
+        content: "Manage, review and approve FARM STEW annual programme proposals in Tier 5.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -118,10 +118,7 @@ function ProposalsIndexPage() {
     return matchesSearch && matchesStatus && matchesCountry;
   });
 
-  const canApprove =
-    user?.role === "Superadmin" ||
-    user?.role === "System Administrator" ||
-    user?.role === "Country Coordinator";
+  const canApprove = appData.canReviewProposals;
 
   const statusBadgeText: Record<ProposalStatus, string> = {
     Draft: t("proposals.draft"),
@@ -234,8 +231,7 @@ function ProposalsIndexPage() {
                           {statusBadgeText[p.status]}
                         </Badge>
                         <span className="text-xs text-muted-foreground">
-                          {p.startYear ?? "—"} – {p.endYear ?? "—"} (
-                          {(p.endYear ?? 0) - (p.startYear ?? 0) + 1} {t("proposals.years")})
+                          {p.startDate} – {p.endDate} · {t("wizard.s4.year")} {p.programmeYear}
                         </span>
                       </div>
                       <h3 className="font-display text-xl font-bold text-foreground">{p.title}</h3>
