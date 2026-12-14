@@ -794,4 +794,7 @@ export const en: Dict = {
   "wizard.s6a.selection.ph": "Why this village?",
   "wizard.s6a.intervention.ph": "What cannot be achieved without financial support?",
   "wizard.s6a.benefits.ph": "What will change for households?",
+  "proposals.loadError":
+    "Unable to load proposal data. Please retry or contact the programme coordinator.",
+  "proposals.retry": "Retry",
 };

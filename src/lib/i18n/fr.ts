@@ -889,4 +889,7 @@ export const fr: Dict = {
   "wizard.s6a.selection.ph": "Pourquoi ce village ?",
   "wizard.s6a.intervention.ph": "Que serait-il impossible de réaliser sans aide financière ?",
   "wizard.s6a.benefits.ph": "Quels changements sont attendus pour les ménages ?",
+  "proposals.loadError":
+    "Impossible de charger les propositions. Réessayez ou contactez le coordinateur du programme.",
+  "proposals.retry": "Réessayer",
 };

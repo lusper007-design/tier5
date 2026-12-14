@@ -266,6 +266,7 @@ function Application({ account }: { account: string }) {
       const newProp = result.proposal;
       setSubmittedProposal(newProp);
       void queries.invalidateQueries({ queryKey: ["appData"] });
+      void queries.invalidateQueries({ queryKey: ["dashboardStats"] });
       try {
         localStorage.removeItem(DRAFT_STORAGE_KEY);
       } catch {}

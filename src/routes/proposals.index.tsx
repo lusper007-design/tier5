@@ -1,3 +1,4 @@
+import { ProposalLoadError } from "@/components/proposal-load-error";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -78,7 +79,11 @@ function ProposalsIndexPage() {
   const [actionStatus, setActionStatus] = useState<ProposalStatus | null>(null);
   const [comment, setComment] = useState("");
 
-  const { data: appData, isLoading } = useQuery({
+  const {
+    data: appData,
+    isLoading,
+    isError: appError,
+  } = useQuery({
     queryKey: ["appData"],
     queryFn: () => fetchData(),
   });
@@ -88,6 +93,7 @@ function ProposalsIndexPage() {
     onSuccess: () => {
       toast.success(t("proposals.statusUpdated"));
       queryClient.invalidateQueries({ queryKey: ["appData"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboardStats"] });
       setSelectedProposal(null);
       setActionStatus(null);
       setComment("");
@@ -97,6 +103,7 @@ function ProposalsIndexPage() {
     },
   });
 
+  if (appError) return <ProposalLoadError />;
   if (isLoading || !appData) {
     return (
       <div className="flex h-96 items-center justify-center">

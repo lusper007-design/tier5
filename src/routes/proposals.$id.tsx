@@ -1,3 +1,4 @@
+import { ProposalLoadError } from "@/components/proposal-load-error";
 import { ProposalSummary } from "@/components/proposal-summary";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -37,10 +38,15 @@ function ProposalDetailPage() {
   const fetchPlan = useServerFn(getPlan);
   const fetchData = useServerFn(getAppData);
 
-  const { data: appData, isLoading } = useQuery({
+  const {
+    data: appData,
+    isLoading,
+    isError: appError,
+  } = useQuery({
     queryKey: ["appData"],
     queryFn: () => fetchData(),
   });
+  if (appError) return <ProposalLoadError />;
 
   const proposal = appData?.proposals.find((p) => p.id === id);
 
